@@ -1,0 +1,281 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Моделювання бункерування судна</title>
+
+    <script>
+      var elem = function (id) {
+        return document.getElementById(id);
+      };
+
+      var round = function (x) {
+        return Math.round(x * 100) / 100;
+      };
+
+      function FuzzyNumber(a1, a0, a2) {
+        var X = (a0 ? [a1, a0, a2] : [a1, a1, a1])
+          .map(Number)
+          .sort(function (a, b) {
+            return a - b;
+          });
+
+        this.x1 = X[0];
+        this.x2 = X[1];
+        this.x3 = X[2];
+      }
+
+      FuzzyNumber.prototype.toString = function () {
+        return "[" + this.x1 + "; " + this.x2 + "; " + this.x3 + "]";
+      };
+
+      FuzzyNumber.prototype.sub = function (B) {
+        return new FuzzyNumber(this.x1 - B.x3, this.x2 - B.x2, this.x3 - B.x1);
+      };
+
+      var _A;
+
+      function generateOrder() {
+        var capacity = Number(elem("A").value);
+        if (capacity < 50) {
+          alert("Місткість танкера повинна бути більше 50 тонн");
+          return;
+        }
+        var min = 50;
+        var max = capacity;
+        var x1 = Math.floor(Math.random() * (max - min + 1)) + min;
+        var x2 = Math.min(x1 + Math.floor(Math.random() * 20), capacity);
+        var x3 = Math.min(x2 + Math.floor(Math.random() * 20), capacity);
+        elem("B_x1").value = x1;
+        elem("B_x2").value = x2;
+        elem("B_x3").value = x3;
+
+        draw();
+      }
+
+      function calc() {
+        var A = _A;
+
+        var B = new FuzzyNumber(
+          elem("B_x1").value,
+          elem("B_x2").value,
+          elem("B_x3").value,
+        );
+
+        if (A.x1 < B.x3) {
+          alert("Недостатньо палива");
+          return;
+        }
+
+        _A = A.sub(B);
+
+        var li = document.createElement("li");
+        li.innerText = A + " - " + B + " = " + _A;
+
+        elem("list").appendChild(li);
+
+        draw();
+      }
+
+      function draw() {
+        var B = new FuzzyNumber(
+          elem("B_x1").value,
+          elem("B_x2").value,
+          elem("B_x3").value,
+        );
+
+        var widthpx = 400;
+        var heightpx = 220;
+
+        var min = Math.min(_A.x1, B.x1);
+        var max = Math.max(_A.x3, B.x3);
+
+        min = Math.floor(min * 0.8);
+        max = Math.ceil(max * 1.2);
+
+        var canvas = document.createElement("canvas");
+        canvas.width = widthpx;
+        canvas.height = heightpx;
+
+        var c = canvas.getContext("2d");
+
+        var scale = widthpx / (max - min);
+
+        function drawFuzzy(f, color, pos) {
+          c.strokeStyle = color;
+          c.fillStyle = color;
+
+          c.beginPath();
+          c.moveTo((f.x1 - min) * scale, heightpx / 2);
+          c.lineTo((f.x2 - min) * scale, heightpx / 6);
+          c.lineTo((f.x3 - min) * scale, heightpx / 2);
+          c.stroke();
+
+          c.fillText(
+            round(f.x1),
+            (f.x1 - min) * scale,
+            heightpx / 2 + 15 * pos,
+          );
+          c.fillText(
+            round(f.x2),
+            (f.x2 - min) * scale,
+            heightpx / 2 + 15 * pos,
+          );
+          c.fillText(
+            round(f.x3),
+            (f.x3 - min) * scale,
+            heightpx / 2 + 15 * pos,
+          );
+        }
+
+        c.beginPath();
+        c.moveTo(0, heightpx / 2);
+        c.lineTo(widthpx, heightpx / 2);
+        c.stroke();
+
+        drawFuzzy(_A, "red", 1);
+        drawFuzzy(B, "blue", 2);
+
+        var graph = elem("graph");
+
+        var img = document.createElement("img");
+        img.src = canvas.toDataURL();
+
+        if (graph.children[0]) {
+          graph.replaceChild(img, graph.children[0]);
+        } else {
+          graph.appendChild(img);
+        }
+      }
+
+      function clearl() {
+        _A = new FuzzyNumber(elem("A").value);
+
+        var list = elem("list");
+
+        while (list.firstChild) {
+          list.removeChild(list.firstChild);
+        }
+
+        generateOrder();
+      }
+    </script>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background-color: #c5d4ef;
+        margin: 0;
+        padding: 30px;
+      }
+
+      table {
+        background: #b5caf0;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 9px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      td {
+        padding: 8px;
+        text-align: center;
+      }
+
+      input[type="number"] {
+        width: 80px;
+        padding: 5px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        text-align: center;
+      }
+
+      input[type="button"] {
+        padding: 8px 14px;
+        border: none;
+        border-radius: 6px;
+        background: #2d6cdf;
+        color: white;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      input[type="button"]:hover {
+        background: #1f4fa8;
+        transform: scale(1.05);
+      }
+
+      #graph {
+        margin-top: 15px;
+      }
+
+      ol {
+        text-align: left;
+        max-height: 150px;
+        overflow-y: auto;
+        padding-left: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <center>
+      <table>
+        <tr>
+          <td>Вантажомісткість танкера Q₀</td>
+          <td colspan="3">Замовлення порту</td>
+        </tr>
+
+        <tr>
+          <td>X</td>
+          <td>x₁</td>
+          <td>x₂</td>
+          <td>x₃</td>
+        </tr>
+
+        <tr>
+          <td><input id="A" type="number" value="500" /></td>
+          <td><input id="B_x1" type="number" /></td>
+          <td><input id="B_x2" type="number" /></td>
+          <td><input id="B_x3" type="number" /></td>
+        </tr>
+
+        <tr>
+          <td>
+            <input
+              type="button"
+              value="Встановити місткість"
+              onclick="clearl()"
+            />
+          </td>
+
+          <td colspan="3">
+            <input
+              type="button"
+              value="Згенерувати порт"
+              onclick="generateOrder()"
+            />
+            <input type="button" value="Бункерувати порт" onclick="calc()" />
+          </td>
+        </tr>
+
+        <tr>
+          <td colspan="4">
+            <div id="graph"></div>
+          </td>
+        </tr>
+
+        <tr>
+          <td colspan="4">
+            <ol id="list"></ol>
+          </td>
+        </tr>
+      </table>
+    </center>
+  </body>
+
+  <script>
+    _A = new FuzzyNumber(elem("A").value);
+
+    generateOrder();
+  </script>
+</html>
